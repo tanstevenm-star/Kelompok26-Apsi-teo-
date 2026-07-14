@@ -1,0 +1,13 @@
+<?php
+require __DIR__.'/config/bootstrap.php';
+if (logged_in()) redirect('dashboard.php');
+$error='';
+if ($_SERVER['REQUEST_METHOD']==='POST') {
+    verify_csrf(); $login=trim($_POST['login']??''); $password=$_POST['password']??'';
+    $stmt=$conn->prepare("SELECT u.*, a.status_keanggotaan FROM users u LEFT JOIN anggota a ON a.id_anggota=u.anggota_id WHERE (u.username=? OR u.email=?) LIMIT 1");
+    $stmt->bind_param('ss',$login,$login); $stmt->execute(); $row=$stmt->get_result()->fetch_assoc();
+    if ($row && password_verify($password,$row['password']) && (int)$row['aktif']===1 && ($row['role']==='admin' || $row['status_keanggotaan']!=='diblokir')) {
+        session_regenerate_id(true); $_SESSION['user']=['id'=>(int)$row['id'],'nama'=>$row['nama'],'username'=>$row['username'],'email'=>$row['email'],'role'=>$row['role'],'anggota_id'=>$row['anggota_id']?(int)$row['anggota_id']:null]; redirect('dashboard.php');
+    } else $error='Username/email atau password salah, atau akun sedang diblokir.';
+}
+?><!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Login - Perpus Digital</title><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="<?= base_url('assets/css/style.css') ?>"></head><body><div class="login-page"><section class="login-visual"><span>SISTEM INFORMASI</span><h1>Perpustakaan<br>Digital</h1><p>Kelola koleksi, anggota, peminjaman, pengembalian, denda, dan laporan perpustakaan dalam satu aplikasi yang sederhana.</p></section><section class="login-form-wrap"><form class="login-box" method="post"><?= csrf_field() ?><div class="login-logo">📚</div><h2>Selamat datang</h2><p>Masuk menggunakan akun admin atau anggota.</p><?php if($error): ?><div class="alert alert-danger"><?= e($error) ?></div><?php endif; ?><div class="form-group"><label>Username atau Email</label><input class="form-control" name="login" required autofocus placeholder="Masukkan username"></div><div class="form-group"><label>Password</label><input class="form-control" type="password" name="password" required placeholder="Masukkan password"></div><button class="btn btn-primary" style="width:100%;justify-content:center;padding:13px">Masuk ke Sistem</button><div class="hint"><b>Akun demo</b><br>Admin: <b>admin</b> / <b>admin123</b><br>Anggota: <b>anggota</b> / <b>anggota123</b></div></form></section></div></body></html>
